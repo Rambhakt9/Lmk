@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Local Market</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0f766e"><link rel="icon" href="/icon-192.png">
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mu:#6b6b66;--cd:#fff;--bd:#e4e2da;--ac:#0f766e;--af:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#151513;--fg:#f1f0ea;--mu:#9a9990;--cd:#1f1f1c;--bd:#33322d;--ac:#2dd4bf;--af:#04201c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+#app{max-width:640px;margin:0 auto;padding:12px 14px 80px}header{display:flex;justify-content:space-between;align-items:center;padding:6px 0 12px}header b{font-size:20px;color:var(--ac)}
+h2{margin:14px 0 8px;font-size:18px}.c{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+button{font:inherit;border:1px solid var(--bd);background:var(--cd);color:var(--fg);border-radius:10px;padding:9px 14px;cursor:pointer}
+button.p{background:var(--ac);color:var(--af);border-color:var(--ac);font-weight:600}button.big{display:block;width:100%;padding:18px;margin:12px 0;font-size:17px}
+button.l{border:0;background:none;color:var(--ac);padding:4px}button.ch{padding:5px 11px;border-radius:99px;margin:0 6px 6px 0;font-size:13px}button.on{background:var(--ac);color:var(--af)}
+input,select,textarea{font:inherit;width:100%;padding:9px 10px;margin:4px 0 10px;border:1px solid var(--bd);border-radius:10px;background:var(--cd);color:var(--fg)}
+label,.m{color:var(--mu);font-size:13px}.pr{font-weight:700}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.pc{display:flex;gap:12px;cursor:pointer}.pc img,.ph{width:84px;height:84px;object-fit:cover;border-radius:10px;background:var(--bd);flex:none}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.g b{font-size:22px;display:block}
+.hero{text-align:center;padding:40px 0 10px}.hero h1{font-size:30px;margin:0;color:var(--ac)}.det img{width:100%;max-height:300px;object-fit:cover;border-radius:12px}
+.st{color:#d9a400}.sp{background:var(--ac);color:var(--af);font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;max-width:90%}
+</style></head><body><div id="app"></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS=['Grocery','Fashion','Electronics','Pharmacy','Home & Kitchen','Food','Stationery','Other'];
+const PLANS=[['m','₹99','1 month'],['h','₹499','6 months'],['y','₹999','1 year'],['l','₹5,999','Lifetime']];
+let S={v:'wl',pr:'',me:null,mp:[],res:[],hist:[],cur:null,loc:null,rad:10,q:'',cat:''};
+function msg(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>e.style.display='none',3500)}
+async function api(p,o={}){const h={Authorization:'Bearer '+(localStorage.t||'')};if(o.json){h['Content-Type']='application/json';o.body=JSON.stringify(o.json)}
+const r=await fetch('/api'+p,{...o,headers:h}),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Please check your input');return d}
+const ll=()=>S.loc?`lat=${S.loc.lat}&lng=${S.loc.lng}`:'';
+async function find(){const p=new URLSearchParams({q:S.q,cat:S.cat,radius:S.rad});if(S.loc){p.set('lat',S.loc.lat);p.set('lng',S.loc.lng)}S.res=await api('/search?'+p);S.hist=await api('/history')}
+async function go(v,x){try{if(v==='sd'){S.me=await api('/me');S.mp=S.me.shop?await api('/my/products'):[]}
+if(v==='bh')await find();if(v==='pd')S.cur=await api('/products/'+x+'?'+ll());if(v==='bs')S.cur=await api('/shops/'+x+'?'+ll());if(v==='pl'&&!S.me)S.me=await api('/me')}catch(e){msg(e.message);if(/log in/.test(e.message)){delete localStorage.t;v='wl'}}
+S.v=v;draw();scrollTo(0,0)}
+const img=p=>p.img?`<img src="/uploads/${esc(p.img)}" alt="">`:'<div class="ph"></div>';
+const stars=n=>'★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n));
+const card=p=>`<div class="c pc" data-a="prod" data-x="${p.id}">${img(p)}<div><b>${esc(p.name)}</b>${p.ad?' <span class="sp">Sponsored</span>':''}<div class="pr">₹${esc(p.price)}</div><div class="m">${esc(p.shop_name)} · ${p.dist!=null?p.dist.toFixed(1)+' km away':'distance unknown'}</div><div class="m">${esc(p.address)}</div></div></div>`;
+function draw(){const v=S.v;let h=`<header><b>Local Market</b>${localStorage.t?'<button class="l" data-a="out">Log out</button>':''}</header>`;
+if(v==='wl')h+='<div class="hero"><h1>Local Market</h1><p class="m">Find what you need in shops near you.</p></div><button class="p big" data-a="role" data-x="s">I am a Shop Owner</button><button class="big" data-a="role" data-x="b">I want to Buy Something</button>';
+else if(v==='au')h+=`<button class="l" data-a="wl">← Back</button><h2>${S.pr==='s'?'Shop Owner':'Buyer'} account</h2><label>Mobile number</label><input id="ph" type="tel" inputmode="numeric"><label>Password (6+ characters)</label><input id="pw" type="password"><button class="p big" data-a="auth" data-x="login">Log in</button><button class="big" data-a="auth" data-x="register">Create new account</button>`;
+else if(v==='sd'){const s=S.me.shop;if(!s)h+=`<h2>Register your shop</h2><label>Shop name</label><input id="s_n"><label>Address</label><input id="s_a"><label>GPS location</label><div class="row"><input id="s_la" placeholder="Latitude"><input id="s_lo" placeholder="Longitude"></div><button data-a="sgps">📍 Use my current location</button><button class="p big" data-a="sreg">Register shop</button>`;
+else{const vw=S.mp.reduce((a,p)=>a+p.views,0),it=S.mp.reduce((a,p)=>a+p.interested,0);h+=`<h2>${esc(s.name)}</h2><div class="m">${esc(s.address)}</div><div class="c">${S.me.active?'Plan active '+(s.plan==='l'?'(lifetime)':'until '+new Date(s.until).toLocaleDateString()):'Your shop is hidden from buyers. Choose a plan to go live.'}<br><button class="p" data-a="plans" style="margin-top:8px">${S.me.active?'Change plan':'Choose a plan'}</button></div><div class="c g"><div><b>${S.mp.length}</b><span class="m">Products</span></div><div><b>${vw}</b><span class="m">Views</span></div><div><b>${it}</b><span class="m">Interested</span></div></div><div class="row"><h2>My products</h2><button class="p" data-a="padd" style="flex:none">+ Add product</button></div>`+(S.mp.map(p=>`<div class="c pc" style="cursor:default">${img(p)}<div style="flex:1"><b>${esc(p.name)}</b> <span class="pr">₹${esc(p.price)}</span><div class="m">${esc(p.cat)} · ${p.views} views · ${p.interested} interested</div><div style="margin-top:6px"><button class="ch" data-a="tog" data-x="${p.id}">${p.avail?'Available · mark sold out':'Sold out · mark available'}</button><button class="ch" data-a="promo" data-x="${p.id}">${p.ad>Date.now()?'Sponsored until '+new Date(p.ad).toLocaleDateString()+' · extend':'Promote 7 days · ₹49'}</button><button class="ch" data-a="del" data-x="${p.id}">Delete</button></div></div></div>`).join('')||'<div class="m">No products yet.</div>')}}
+else if(v==='sa')h+=`<button class="l" data-a="sdash">← Back</button><h2>Add product</h2><label>Name</label><input id="p_name"><label>Price (₹)</label><input id="p_price" type="number" min="1"><label>Category</label><select id="p_cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><label>Description</label><textarea id="p_desc" rows="3"></textarea><label>Photo</label><input id="p_img" type="file" accept="image/*"><button class="p big" data-a="psave">Save product</button>`;
+else if(v==='pl')h+=`<button class="l" data-a="sdash">← Back</button><h2>Seller plans</h2><div class="m">Checkout is simulated: no payment is taken yet.</div>`+PLANS.map(p=>`<div class="c row"><div><b>${p[1]}</b> <span class="m">/ ${p[2]}</span></div><button class="p" data-a="buy" data-x="${p[0]}" style="flex:none">Activate</button></div>`).join('');
+else if(v==='bh')h+=`<div class="row"><input id="q" placeholder="Search products" value="${esc(S.q)}"><button class="p" data-a="search" style="flex:none">Search</button></div><div class="row" style="margin-bottom:8px"><button data-a="loc">${S.loc?'📍 Location set':'📍 Use my location'}</button><select id="rad" style="margin:0"><option value="5"${S.rad==5?' selected':''}>Within 5 km</option><option value="10"${S.rad==10?' selected':''}>Within 10 km</option></select></div>${S.hist.length?'<div class="m">Recent (only you can see this)</div>'+S.hist.map(x=>`<button class="ch" data-a="hq" data-x="${esc(x)}">${esc(x)}</button>`).join(''):''}<div style="margin-top:6px"><button class="ch${S.cat?'':' on'}" data-a="cat" data-x="">All</button>${CATS.map(c=>`<button class="ch${S.cat===c?' on':''}" data-a="cat" data-x="${esc(c)}">${esc(c)}</button>`).join('')}</div>${S.loc?'':'<div class="m">Share your location to see only nearby shops. Showing all shops for now.</div>'}`+(S.res.map(card).join('')||'<div class="c m">No matching products nearby.</div>');
+else if(v==='pd'){const p=S.cur;h+=`<button class="l" data-a="bhome">← Back</button><div class="det"><div class="c">${p.img?`<img src="/uploads/${esc(p.img)}" alt="">`:''}<h2>${esc(p.name)}</h2><div class="pr" style="font-size:20px">₹${esc(p.price)}</div><p>${esc(p.info)}</p><div class="m">${esc(p.cat)}</div><button class="${p.interested?'p':''}" data-a="int" data-x="${p.id}">${p.interested?'★ Interested':'☆ I’m interested'}</button></div><div class="c pc" data-a="shop" data-x="${p.shop_id}"><div><b>${esc(p.shop_name)}</b><div class="m">${esc(p.address)}</div><div class="m">${p.dist!=null?p.dist.toFixed(1)+' km away · ':''}View shop profile →</div></div></div></div>`}
+else if(v==='bs'){const s=S.cur;h+=`<button class="l" data-a="bhome">← Back</button><h2>${esc(s.name)}</h2><div class="m">${esc(s.address)}${s.dist!=null?' · '+s.dist.toFixed(1)+' km':''}</div><div class="st">${s.reviews.length?stars(s.rating)+' '+s.rating.toFixed(1)+' ('+s.reviews.length+')':'No ratings yet'}</div><h2>Products</h2>`+(s.products.map(card).join('')||'<div class="m">No products.</div>')+'<h2>Reviews</h2>'+s.reviews.map(r=>`<div class="c"><span class="st">${stars(r.stars)}</span> <b>${esc(r.name||'Customer')}</b><div>${esc(r.text)}</div></div>`).join('')+`<div class="c"><b>Rate this shop</b><select id="r_s">${[5,4,3,2,1].map(i=>`<option value="${i}">${i} stars</option>`).join('')}</select><input id="r_n" placeholder="Your name (optional)"><textarea id="r_t" rows="2" placeholder="Write a review"></textarea><button class="p" data-a="rev" data-x="${s.id}">Submit review</button></div>`}
+$('#app').innerHTML=h}
+const here=cb=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>cb(p.coords.latitude,p.coords.longitude),()=>msg('Location permission was denied.')):msg('Location is not supported.');
+async function shrink(f){const b=await createImageBitmap(f),k=Math.min(1,800/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.8))}
+const T=f=>async(...a)=>{try{await f(...a)}catch(e){msg(e.message)}};
+const A={wl:()=>go('wl'),out:()=>{delete localStorage.t;S.me=null;go('wl')},role:r=>{S.pr=r;go('au')},
+auth:T(async m=>{const d=await api('/'+m,{method:'POST',json:{phone:$('#ph').value.trim(),password:$('#pw').value,role:S.pr}});localStorage.t=d.token;go(d.role==='s'?'sd':'bh')}),
+sdash:()=>go('sd'),padd:()=>go('sa'),plans:()=>go('pl'),bhome:()=>go('bh'),
+sgps:()=>here((a,o)=>{$('#s_la').value=a.toFixed(6);$('#s_lo').value=o.toFixed(6)}),
+sreg:T(async()=>{const la=parseFloat($('#s_la').value),lo=parseFloat($('#s_lo').value);if(isNaN(la)||isNaN(lo))return msg('Add your GPS location.');await api('/shop',{method:'POST',json:{name:$('#s_n').value.trim(),address:$('#s_a').value.trim(),lat:la,lng:lo}});S.me=null;go('pl')}),
+psave:T(async()=>{const f=$('#p_img').files[0];if(!f)return msg('Please add a product photo.');msg('Saving…');const fd=new FormData();fd.append('name',$('#p_name').value.trim());fd.append('price',$('#p_price').value);fd.append('cat',$('#p_cat').value);fd.append('info',$('#p_desc').value.trim());fd.append('photo',await shrink(f),'p.jpg');await api('/products',{method:'POST',body:fd});go('sd')}),
+tog:T(async id=>{await api('/products/'+id+'/toggle',{method:'POST'});go('sd')}),del:T(async id=>{await api('/products/'+id,{method:'DELETE'});go('sd')}),
+promo:T(async id=>{await api('/products/'+id+'/promote',{method:'POST'});msg('Sponsored for 7 days. Checkout is simulated.');go('sd')}),
+buy:T(async k=>{await api('/plan',{method:'POST',json:{plan:k}});S.me=null;msg('Plan activated.');go('sd')}),
+loc:()=>here((a,o)=>{S.loc={lat:a,lng:o};go('bh')}),
+search:()=>{S.q=($('#q').value||'').trim();go('bh')},hq:x=>{S.q=x;go('bh')},cat:x=>{S.q=($('#q')||{}).value||S.q;S.cat=x;go('bh')},
+prod:id=>go('pd',id),shop:id=>go('bs',id),int:T(async id=>{await api('/products/'+id+'/interest',{method:'POST'});go('pd',id)}),
+rev:T(async id=>{await api('/shops/'+id+'/review',{method:'POST',json:{stars:+$('#r_s').value,text:$('#r_t').value,name:$('#r_n').value}});msg('Thanks for your review!');go('bs',id)})};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset.x)});
+document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter')A.search()});
+document.addEventListener('change',e=>{if(e.target.id==='rad'){S.rad=+e.target.value;go('bh')}});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js');
+(async()=>{draw();if(localStorage.t){try{const m=await api('/me');S.pr=m.role;go(m.role==='s'?'sd':'bh')}catch(e){delete localStorage.t;draw()}}})();
+</script></body></html>
